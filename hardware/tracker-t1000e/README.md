@@ -11,8 +11,10 @@ dla GPS. Plik źródłowy: [t1000e-obroza.scad](t1000e-obroza.scad), gotowe plik
 - **listwy** (2 sztuki + 1 zapasowa, 3,2 mm grubości, luz w tunelu 0,2 mm na stronę): idą w poprzek psa przez bloczek, pod paskiem kamizelki,
   przez bloczek, pod paskiem i przez bloczek. Na końcu zatrzaskują się rozdwojonym grotem
   (ramiona 40 mm, zaczep wystaje 2 mm poza tunel i opiera się płasko o bloczek ok. 1 mm poza fazą tunelu).
-  Żeby zdjąć, ściśnij grot palcami (ok. 9 N na ramię w PETG) i wysuń listwę za główkę.
+  Żeby zdjąć, ściśnij grot palcami (ok. 14 N na ramię w PETG, 16,5 N przy 100% wypełnienia) i wysuń listwę za główkę.
   Do 2026-11-20 listwy miały 2,4 mm i luz 0,8 mm. Na wydruku były za wiotkie i luźno siedziały w tunelach.
+  Od 2026-12-06 (v5) zatrzask jest sztywniejszy: szczelina 5 mm zamiast 6, ramiona 37 mm zamiast 40 (było ok. 10 N).
+  Wystarczy wydrukować nowe listwy, podstawa się nie zmienia (poza oknem ładowania, patrz niżej).
 
 Wszystkie wypukłe krawędzie są zaokrąglone, żeby nic nie drapało psa i nie przecierało kamizelki:
 podstawa r 1,4 mm (tunele na listwy są wycinane po zaokrągleniu, więc mostki pod listwami, 2 mm, zostają pełne), ramka r 0,9 mm, listwy r 1,0 mm,
@@ -47,6 +49,7 @@ i zdjęć urządzenia (2026-10-28): przycisk 18,4 mm od oczka (nakładka Ø 13,6
 świetlik 36,9 mm, brzęczyk 52,6 mm. Kapsuła ładowania (2 magnesy + 4 piny) według zdjęcia tyłu karty
 (2026-11-20) ma środek 43,5 mm od oczka i 14,4 mm od długiego boku, a długość ok. 19 mm. W pierwszym wydruku
 okno 26 × 10 mm zasłaniało jeden magnes o ok. 5 mm, więc teraz ma 34 × 12 mm (zapas 7 mm na każdy koniec).
+Po wydruku v4 okno przesunięto o 2 mm dalej od oczka (2026-12-06): środek 45,5 mm od oczka.
 Najpierw wydrukuj samą ramkę i podstawę na próbę.
 
 ## Druk
@@ -55,7 +58,7 @@ Najpierw wydrukuj samą ramkę i podstawę na próbę.
 |---|---|---|
 | podstawa | na stojąco, na krótszym końcu (bez podpór), z brimem | PETG lub ASA |
 | ramka | płasko, frontem do stołu | PETG / ASA |
-| listwy | płasko | **PETG** albo nylon (PA). Nie PLA (1,8% odkształcenia przy dopuszczalnych 1,2% - pęka po wielu zdjęciach) |
+| listwy | płasko, najlepiej 100% wypełnienia (sztywniej, SF bez zmian) | **PETG** albo nylon (PA). Nie PLA (1,8% odkształcenia przy dopuszczalnych 1,2% - pęka po wielu zdjęciach) |
 
 Żywica (Photon): użyj żywicy wytrzymałej (tough/ABS-like), a listwy i tak wydrukuj na FDM.
 
@@ -71,6 +74,9 @@ Najpierw wydrukuj samą ramkę i podstawę na próbę.
   na ramię, dysza 0,4, warstwa 0,2, 3 obrysy): PETG SF 2,5 (OK przy wielu cyklach), PLA SF 1,8 (za mało).
   Najbardziej wytężona jest nasada ramion przy końcu szczeliny, nie zaczep.
   v4 (2026-11-20, listwa 3,2 mm, luz 0,4, `listwa_v4_petg.py`): PETG SF 2,54 (OK), siła ok. 10 N na ramię; PLA SF 1,84.
+  v5 (2026-12-06, szczelina 5 mm, ramiona 37 mm, `listwa_v5C_petg.py`): PETG SF 2,13 przy 13,8 N na ramię (gyroid 15%),
+  100% wypełnienia SF 2,08 przy 16,5 N. Sprawdzone też: szczelina 6 / ramiona 36 mm SF 2,11 przy 12,8 N, szczelina 5,4 / 36 mm
+  SF 1,90 (za mało). Więcej siły przy tej szerokości tunelu się nie da bez skrócenia życia listwy (zmęczenie u nasady ramion).
 - `fem_listwa.py` – MES (Gmsh + scikit-fem, środowisko `~/.local/opt/fem-venv`), mapa odkształceń
   w [podglad/fem-grot.png](podglad/fem-grot.png). Nasada ramion: wersja pierwsza 4,5%, obecna 0,78%
   (PLA i PETG mieszczą się w dopuszczalnym odkształceniu); siła ściśnięcia 5,4 N (PETG) / 9 N (PLA) na ramię.

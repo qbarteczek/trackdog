@@ -41,9 +41,10 @@ grot_wystep   = 2.0;    // o ile zaczep grotu wystaje na bok poza tunel; płaski
                         // zsuwa się po fazie zamiast oprzeć się o bloczek
 zaczep_prosty = 1.2;    // prosty odcinek zaczepu przed skosem grotu (narożnik 90° zamiast ostrego)
 r_zaczepu     = 0.4;    // zaokrąglenie zaczepów; duże (jak reszta listwy) zjada płaską półkę
-szczelina_grotu = 6.0;  // szczelina między ramionami grotu (ramiona 6 mm szerokie)
-szczelina_przed = 40;   // długość sprężystych ramion przed zaczepem; krótsze = sztywniej i pęka
-                        // (symulacja_zatrzasku.py: 40 mm daje 1,2% odkształcenia - PETG z zapasem)
+szczelina_grotu = 5.0;  // szczelina między ramionami grotu (ramiona 6,5 mm szerokie); min. 2*grot_wystep + 0,4
+szczelina_przed = 37;   // długość sprężystych ramion przed zaczepem; krótsze = sztywniej i pęka
+                        // v5 (2026-12-06, sztywniejszy zatrzask): 5,0 / 37 mm - MES PETG SF 2,13, 14 N na ramię
+                        // (100% wypełnienia: SF 2,08, 16,5 N); v4 6,0 / 40 mm: SF 2,54, 10 N
 glowka_dl     = 6;      // główka listwy (oporek po drugiej stronie)
 
 // ---------- Obroża ----------
@@ -75,7 +76,7 @@ skrzydla_gr = 3.0;    // płyta tylna, gdy bloczki MOLLE wystają poza obrys
 // albo za drobne), więc nie ograniczają promienia.
 r_kraw       = 1.4;   // podstawa (mostki 3 mm)
 r_kraw_ramki = 0.9;   // ramka (2 mm grubości)
-r_kraw_listwy= 1.0;   // listwy (2,4 mm)
+r_kraw_listwy= 1.0;   // listwy (3,2 mm)
 fn_kraw      = 24;    // gładkość zaokrągleń (więcej = wolniejszy render)
 
 // wkręty M2 do plastiku
@@ -101,7 +102,7 @@ otwory_front = [
 // Y: patrząc od frontu, oczko przy X = 0 - piny są przy Y = 55 - 14 (zdjęcie tyłu: oczko na dole, piny po prawej).
 // X: zdjęcie karty (2026-11-20): magnesy 36 i 51 mm od oczka, kapsuła ok. 34-53 mm, środek 43,5.
 // Wydruk z oknem 26 mm (30-56) zasłaniał jeden magnes o ok. 5 mm, więc okno ma zapas 7 mm na stronę.
-okno_tyl_x  = 43.5;   // środek okna, od końca z oczkiem
+okno_tyl_x  = 45.5;   // środek okna, od końca z oczkiem (2026-12-06: +2 mm od oczka, po wydruku v4)
 okno_tyl_y  = 41.0;
 okno_tyl_dl = 34;     // wzdłuż X: kapsuła ok. 19 mm + 7 mm zapasu na stronę (wtyczka, odchyłki)
 okno_tyl_sz = 12;     // wzdłuż Y: kapsuła ok. 4 mm + wtyczka; mieści się w przerwie między bloczkami MOLLE
