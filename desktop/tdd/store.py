@@ -86,20 +86,30 @@ class Store:
         finally:
             out.close()
 
-    def last(self, tracker):
-        return next(iter(self._query(None if tracker is None else "tracker = ?",
-                                     () if tracker is None else (tracker,), "t DESC", 1)), None)
+    def last(self, tracker, since=0, after_id=0):
+        """since: only reports stamped from this time on (panel.visible_from); after_id: only reports stored
+        after this row, i.e. received in the current connection"""
+        return self._newest("1", tracker, since, after_id)
 
-    def last_fix(self, tracker):
+    def last_fix(self, tracker, since=0, after_id=0):
         """the last report that carries a fresh fix"""
-        where = "stale = 0 AND lat IS NOT NULL" + ("" if tracker is None else " AND tracker = ?")
-        return next(iter(self._query(where, () if tracker is None else (tracker,), "t DESC", 1)), None)
+        return self._newest("stale = 0 AND lat IS NOT NULL", tracker, since, after_id)
 
-    def last_with(self, tracker, column):
+    def last_with(self, tracker, column, since=0, after_id=0):
         """the last report that has the column (pct, temp, sats): trk9 sends them in every 10th report"""
         assert column in ("pct", "temp", "sats")
-        where = f"{column} IS NOT NULL" + ("" if tracker is None else " AND tracker = ?")
-        return next(iter(self._query(where, () if tracker is None else (tracker,), "t DESC", 1)), None)
+        return self._newest(f"{column} IS NOT NULL", tracker, since, after_id)
+
+    def max_id(self):
+        """the newest stored row (0 = none): reports stored later have a larger id"""
+        return self.db.execute("SELECT IFNULL(MAX(id), 0) FROM reports").fetchone()[0]
+
+    def _newest(self, cond, tracker, since, after_id):
+        where, args = f"{cond} AND t >= ? AND id > ?", [since, after_id]
+        if tracker is not None:
+            where += " AND tracker = ?"
+            args.append(tracker)
+        return next(iter(self._query(where, tuple(args), "t DESC", 1)), None)
 
     def between(self, tracker, from_ms, to_ms):
         where = "t >= ? AND t < ?" + ("" if tracker is None else " AND tracker = ?")

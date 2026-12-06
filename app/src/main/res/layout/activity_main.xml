@@ -324,6 +324,7 @@
                     <TextView style="@style/Label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/lbl_link" />
                     <TextView android:id="@+id/devName" style="@style/Value" android:layout_width="wrap_content" android:layout_height="wrap_content" />
                     <TextView android:id="@+id/devState" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/muted" android:textSize="14sp" />
+                    <TextView android:id="@+id/devBattery" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingTop="6dp" android:textColor="@color/cream" android:textSize="16sp" android:visibility="gone" />
                 </LinearLayout>
 
                 <Button android:id="@+id/btnPick" style="@style/Btn" android:text="@string/btn_pick" />

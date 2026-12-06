@@ -39,6 +39,10 @@
     <string name="link_none">nie wybrano radia</string>
 
     <string name="no_reports">brak meldunków</string>
+    <string name="no_link_data">radio nie jest połączone – brak danych</string>
+    <string name="no_reports_session">brak meldunków w tym połączeniu</string>
+    <string name="base_batt_fmt">● Bateria bazy: %1$d%% · %2$s</string>
+    <string name="connected_suffix"> · połączone</string>
     <string name="no_dog_pos">brak pozycji</string>
     <string name="no_phone_gps">czekam na GPS telefonu</string>
     <string name="no_trail">brak śladu w tym dniu</string>
@@ -62,7 +66,6 @@
     <string name="no">Anuluj</string>
     <string name="tracker_auto">automatycznie (ostatnio słyszany)</string>
     <string name="scan_title">Szukam radia MeshCore…</string>
-    <string name="paired_suffix"> · sparowane</string>
     <string name="scan_nothing">Bluetooth nie widzi żadnego urządzenia. Wyłącz i włącz Bluetooth (albo przełóż adapter).</string>
     <string name="scan_hint">Wybierz radio, które nosisz przy sobie – nigdy sam tracker.</string>
     <string name="demo_switch">Tryb pokazowy (symulowany spacer)</string>

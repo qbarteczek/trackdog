@@ -12,7 +12,8 @@ Co jest potrzebne: [SPRZET.md](SPRZET.md). Wgrywanie i ustawienia firmware: [FIR
 4. Przy pierwszym uruchomieniu zgódź się na: **urządzenia w pobliżu** (Bluetooth), **lokalizację** (odległość
    i kierunek do psa liczone są od pozycji telefonu) i **powiadomienia**.
 5. **Urządzenie → Wybierz radio (Bluetooth)** → wskaż swoje radio (nie tracker) → podaj PIN radia.
-   W nagłówku pojawi się zielona kropka z nazwą radia.
+   Lista pokazuje tylko radia widoczne w tej chwili (włączone i wolne) oraz radio połączone teraz z TrackDog.
+   W nagłówku pojawi się zielona kropka z nazwą radia, a w karcie radia jego bateria (np. „Bateria bazy: 73% · 3,95 V”).
 6. **Urządzenie → Pobierz mapę Polski** (1,5 GB, przez Wi-Fi) albo **Dodaj mapę z pliku** dla innego kraju.
    Bez mapy aplikacja działa, tylko ślad jest rysowany na pustym tle.
 7. W ustawieniach Androida: *Aplikacje → TrackDog → Bateria → Bez ograniczeń*. Inaczej system uśpi usługę
@@ -61,9 +62,13 @@ To samo okno ma wersja na komputer. Tracker nie przyjmuje ustawień przez radio,
 
 - Tarcza obraca się z telefonem; **głowa psa na obwodzie** pokazuje, w którą stronę iść. Trzymaj telefon poziomo.
 - W środku odległość w linii prostej, pod nią kierunek (np. `NE · 47°`).
+- Kompas pokazuje **tylko dane trackera z bieżącego połączenia** z radiem. Bez połączenia jest pusty
+  („radio nie jest połączone – brak danych”), a po połączeniu – także z innym radiem – nie wraca nic ze starych
+  połączeń, dopóki nie przyjdzie nowy meldunek („brak meldunków w tym połączeniu”). Meldunki z wcześniejszych
+  spacerów są w zakładce **Ślad**. Krótkie zerwanie i ponowne połączenie z tym samym radiem nie czyści ekranu.
 - „ostatnia znana pozycja · 12 min temu” oznacza, że nowszego meldunku z pozycją nie ma – pies mógł się oddalić.
-- Pod stanem psa: „na żywo · meldunek nr 82” (radio połączone, meldunek świeży), „radio połączone · brak nowych
-  meldunków” albo „radio rozłączone · ostatnie dane z 20:41”; niżej położenie i czas bez ruchu (firmware trk10),
+- Pod stanem psa: „na żywo · meldunek nr 82” (radio połączone, meldunek świeży) albo „radio połączone · brak nowych
+  meldunków”; niżej położenie i czas bez ruchu (firmware trk10),
   np. „leży na boku · bez ruchu 23 min”. „Pionowo” znaczy: stoi **albo leży na brzuchu** – tego tracker nie rozróżni.
 - Kafelki: prędkość, bateria, GPS (satelity i HDOP – poniżej 2 pozycja jest dokładna, powyżej 5 słaba),
   temperatura trackera, aktywność (0–99, z akcelerometru) i sygnał (SNR; im bliżej zera i wyżej, tym lepiej,
@@ -121,7 +126,7 @@ Bateria trackera: 2 krótkie sygnały przy 20 %, 3 sygnały przy 10 % (wtedy mel
 |---|---|
 | Kropka w nagłówku żółta, „czekam na radio…” | radio wyłączone, rozładowane albo poza zasięgiem Bluetooth (kilka metrów); czy nie jest z nim połączona oficjalna aplikacja MeshCore |
 | „parowanie: podaj PIN” i nic dalej | odrzucone okno z PIN-em; w ustawieniach Bluetooth Androida usuń radio z listy i wybierz je ponownie w TrackDog |
-| Połączono, ale „brak meldunków” | czy na radiu jest kanał trackera z tym samym sekretem; czy radio i tracker mają te same parametry (częstotliwość, pasmo, SF, CR); czy tracker jest włączony i nie ma otwartego okna Bluetooth |
+| Połączono, ale „brak meldunków w tym połączeniu” | czy na radiu jest kanał trackera z tym samym sekretem; czy radio i tracker mają te same parametry (częstotliwość, pasmo, SF, CR); czy tracker jest włączony i nie ma otwartego okna Bluetooth |
 | Meldunki przychodzą tylko przy włączonym ekranie | wyłącz oszczędzanie baterii dla TrackDog (punkt 1.7) |
 | „brak GPS” w stanie | tracker jest w budynku albo pod gęstą osłoną; pokazywana jest ostatnia znana pozycja |
 | „czekam na GPS telefonu” | włącz lokalizację w telefonie i wyjdź pod gołe niebo |

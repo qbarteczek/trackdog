@@ -33,23 +33,33 @@ class Store(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "trackdog.d
         put("hdop", r.hdop); put("pos", r.posture); put("idle", r.idleMin)
     }
 
-    fun last(tracker: String?): Report? = query(
-        if (tracker == null) null else "tracker = ?", if (tracker == null) null else arrayOf(tracker), "t DESC", "1"
-    ).firstOrNull()
+    /** [since]: only reports stamped from this time on (Panel.visibleFrom); [afterId]: only reports stored after
+     *  this row, i.e. received in the current connection (Hub.sessionAfterId) */
+    fun last(tracker: String?, since: Long = 0, afterId: Long = 0): Report? = newest("1", tracker, since, afterId)
 
     /** the last report that carries a fresh fix */
-    fun lastFix(tracker: String?): Report? = query(
-        "stale = 0 AND lat IS NOT NULL" + if (tracker == null) "" else " AND tracker = ?",
-        if (tracker == null) null else arrayOf(tracker), "t DESC", "1"
-    ).firstOrNull()
+    fun lastFix(tracker: String?, since: Long = 0, afterId: Long = 0): Report? =
+        newest("stale = 0 AND lat IS NOT NULL", tracker, since, afterId)
 
     /** the last report that has [column] (pct, temp, sats): firmware trk9 sends them in every 10th report */
-    fun lastWith(tracker: String?, column: String): Report? {
+    fun lastWith(tracker: String?, column: String, since: Long = 0, afterId: Long = 0): Report? {
         require(column in setOf("pct", "temp", "sats"))
-        return query(
-            "$column IS NOT NULL" + if (tracker == null) "" else " AND tracker = ?",
-            if (tracker == null) null else arrayOf(tracker), "t DESC", "1"
-        ).firstOrNull()
+        return newest("$column IS NOT NULL", tracker, since, afterId)
+    }
+
+    /** the newest stored row (0 = none): reports stored later have a larger id */
+    fun maxId(): Long = readableDatabase.compileStatement("SELECT IFNULL(MAX(id), 0) FROM reports").simpleQueryForLong()
+
+    private fun newest(cond: String, tracker: String?, since: Long, afterId: Long): Report? {
+        val args = ArrayList<String>()
+        var where = "$cond AND t >= ? AND id > ?"
+        args += since.toString()
+        args += afterId.toString()
+        if (tracker != null) {
+            where += " AND tracker = ?"
+            args += tracker
+        }
+        return query(where, args.toTypedArray(), "t DESC", "1").firstOrNull()
     }
 
     fun between(tracker: String?, fromMs: Long, toMs: Long): List<Report> = query(

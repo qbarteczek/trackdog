@@ -110,6 +110,10 @@ class MainWindow(QMainWindow):
         self.base_name = cfg["device_name"]
         self.base_mv = None
         self.base_pos = None
+        # the current connection: the main screen shows only its reports (panel.visible_from)
+        self.session_start = 0
+        self.session_after_id = 0
+        self.session_dev = None
         self.revision = 0
         self.walk = None
         self.quitting = False
@@ -283,6 +287,9 @@ class MainWindow(QMainWindow):
         self.dev_name = QLabel()
         self.dev_name.setObjectName("head")
         self.dev_state = muted()
+        self.dev_batt = QLabel()
+        self.dev_batt.setStyleSheet("font-size: 15px; padding-top: 4px;")
+        self.dev_batt.setVisible(False)
         b_pick = QPushButton(T("btn_pick_pc"))
         b_pick.setObjectName("primary")
         b_pick.clicked.connect(self.pick_radio)
@@ -293,7 +300,7 @@ class MainWindow(QMainWindow):
         row.addWidget(self.b_disconnect)
         row.addStretch(1)
         lbl = muted(T("lbl_link"))
-        v.addWidget(card(lbl, self.dev_name, self.dev_state, row))
+        v.addWidget(card(lbl, self.dev_name, self.dev_state, self.dev_batt, row))
 
         # tracker, demo, stored reports
         self.dev_tracker = QPushButton()
@@ -419,6 +426,12 @@ class MainWindow(QMainWindow):
         """listen whenever there is something to listen to"""
         self.demo_timer.stop()
         self.walk = None
+        dev = None if self.cfg["demo"] else self.cfg["device"]
+        if self.cfg["demo"] or not dev or dev != self.session_dev:
+            # another radio, the demo or none: nothing of the old connection stays on the main screen
+            self.session_dev = dev
+            self.session_start = 0
+            self.base_mv = None
         if self.cfg["demo"]:
             self.link.stop()
             self.store.delete_tracker(demo.NAME)
@@ -440,6 +453,9 @@ class MainWindow(QMainWindow):
     def _on_state(self, state, detail):
         self.link_state = state
         self.link_detail = detail
+        if state == linkmod.CONNECTED and not self.session_start:
+            self.session_start = int(time.time() * 1000)
+            self.session_after_id = self.store.max_id()
         if state != linkmod.CONNECTED:
             self.base_mv = None
         self.reload()
@@ -497,8 +513,13 @@ class MainWindow(QMainWindow):
         trackers = self.store.trackers()
         chosen = self.cfg["tracker"]
         self.tracker = demo.NAME if self.cfg["demo"] else chosen if chosen in trackers else (trackers[0] if trackers else None)
-        self.last = self.store.last(self.tracker) if self.tracker else None
-        self.pos = self.last if self.last and self.last.has_pos else (self.store.last_fix(self.tracker) if self.tracker else None)
+        # the main screen: only this connection's reports; the trail page keeps the whole history
+        since = panel.visible_from(self.link_state == linkmod.CONNECTED, self.cfg["demo"], self.session_start)
+        self.since = since
+        tr = self.tracker if since is not None else None
+        after = 0 if self.cfg["demo"] else self.session_after_id
+        self.last = self.store.last(tr, since, after) if tr else None
+        self.pos = self.last if self.last and self.last.has_pos else (self.store.last_fix(tr, since, after) if tr else None)
         self.last_speed = None
         l = self.last
         if l:
@@ -512,8 +533,7 @@ class MainWindow(QMainWindow):
         self.head_tracker.setText(self.tracker or "TrackDog")
         self.t_speed.set(fmt.kmh(self.last_speed) if self.last_speed is not None else "—")
         self.t_act.set(T("activity_fmt", l.activity) if l and l.activity is not None else "—")
-        tr = self.tracker
-        self.tele = tuple(self.store.last_with(tr, c) if tr else None for c in ("pct", "temp", "sats"))
+        self.tele = tuple(self.store.last_with(tr, c, since, after) if tr else None for c in ("pct", "temp", "sats"))
 
         # link chip and device page
         st = self.link_state
@@ -535,12 +555,19 @@ class MainWindow(QMainWindow):
                               else self.base_name or dev.get("address"))
         state = ""
         if dev and not is_demo:
-            state = fmt.link(st) + (f" · {fmt.volts(self.base_mv)}" if self.base_mv else "")
-            state += f" · {dev['kind'].upper()} {dev['address']}"
+            state = fmt.link(st) + f" · {dev['kind'].upper()} {dev['address']}"
             if st == linkmod.WAITING and self.link_detail:
                 state += "\n" + (T("link_not_seen") if self.link_detail == linkmod.NOT_SEEN
                                   else T("conn_error", self.link_detail))
         self.dev_state.setText(state)
+        # the base's own battery (asked every minute or so while connected)
+        mv = self.base_mv if dev and not is_demo and st == linkmod.CONNECTED else None
+        if mv:
+            pct = panel.li_ion_pct(mv)
+            c = theme.RED if pct <= 20 else theme.GOLD if pct <= 40 else theme.GREEN
+            text = T("base_batt_fmt", pct, fmt.volts(mv))
+            self.dev_batt.setText(f'<span style="color:{c.name()}">●</span>{text[1:]}')
+        self.dev_batt.setVisible(bool(mv))
         self.b_disconnect.setEnabled(bool(dev))
         self.dev_tracker.setText(self.tracker or "—")
         self.dev_stored.setText(T("stored_fmt", self.store.count()))
@@ -551,7 +578,8 @@ class MainWindow(QMainWindow):
 
         # live map: the last hours of the trail
         now = int(time.time() * 1000)
-        recent = self.store.between(self.tracker, now - LIVE_HOURS * 3600_000, now + 3600_000) if self.tracker else []
+        recent = [r for r in self.store.between(self.tracker, max(now - LIVE_HOURS * 3600_000, since), now + 3600_000)
+                  if r.id > after] if tr else []
         self.live_map.set_trail(Trail(recent).points, key=self.tracker)
         if self.tabs.currentIndex() == 1:
             self.load_trail()
@@ -586,7 +614,8 @@ class MainWindow(QMainWindow):
         """everything that changes with time alone: age of the report, distance, direction"""
         l = self.last
         now = int(time.time() * 1000)
-        self.status_line.setText(T("no_reports") if l is None else f"{fmt.status(l)} · {fmt.age(now - l.time)}")
+        empty = T("no_link_data") if getattr(self, "since", None) is None else T("no_reports_session")
+        self.status_line.setText(empty if l is None else f"{fmt.status(l)} · {fmt.age(now - l.time)}")
         self._tiles()
         extra = fmt.detail(l) if l is not None else ""
         if l is None:
@@ -608,7 +637,7 @@ class MainWindow(QMainWindow):
         self.live_map.set_me(me[:2] if me else None)
         self.trail_map.set_me(me[:2] if me else None)
         if p is None:
-            self.compass.set(None, "—", T("no_reports") if l is None else T("no_dog_pos"), alarm)
+            self.compass.set(None, "—", empty if l is None else T("no_dog_pos"), alarm)
         elif me is None:
             self.compass.set(None, "—", T("me_none"), alarm)
         else:
@@ -697,7 +726,10 @@ class MainWindow(QMainWindow):
             self.reload()
 
     def pick_radio(self):
-        dlg = ConnectDialog(self, self.link, self.cfg["device"])
+        dev = self.cfg["device"]
+        here = (dev and dev.get("kind") == "ble" and self.link_state == linkmod.CONNECTED and not self.cfg["demo"])
+        dlg = ConnectDialog(self, self.link, dev,
+                            connected=(self.base_name or dev["address"], dev["address"]) if here else None)
         if dlg.exec() == QDialog.DialogCode.Accepted and dlg.device:
             self.cfg["device"] = dlg.device
             self.cfg["device_name"] = dlg.device_name
@@ -812,8 +844,9 @@ class ConnectDialog(QDialog):
     """Bluetooth (search), USB cable (port list) or TCP (host:port)."""
     scanned = Signal(object)
 
-    def __init__(self, parent, link, current, title=None):
+    def __init__(self, parent, link, current, title=None, connected=None):
         super().__init__(parent)
+        self.connected = connected   # (name, address) of the radio connected now: it does not advertise, but it is here
         self.link = link
         self.device = None
         self.device_name = None
@@ -903,34 +936,33 @@ class ConnectDialog(QDialog):
         self.ble_list.clear()
         import asyncio
         async def both():
-            return await linkmod.paired_radios(), await linkmod.ble_scan(8)
+            return None, await linkmod.ble_scan(8)
         fut = asyncio.run_coroutine_threadsafe(both(), self.link.loop)
         fut.add_done_callback(lambda f: self.scanned.emit(f))
 
     def _scanned(self, fut):
         self.b_scan.setEnabled(True)
         try:
-            paired, (found, heard) = fut.result()
+            _, (found, heard) = fut.result()
         except Exception as e:  # noqa: BLE001  (no adapter, Bluetooth off)
             self.ble_status.setText(T("conn_error", e))
             return
-        seen = {addr for _, addr, _ in found}
+        # only radios seen now (a radio advertises while it is free) and the one connected to us
+        if self.connected:
+            name, addr = self.connected
+            it = QListWidgetItem(f"{name}{T('connected_suffix')}    {addr}")
+            it.setData(Qt.ItemDataRole.UserRole, (name, addr))
+            self.ble_list.addItem(it)
         for name, addr, rssi in found:
             it = QListWidgetItem(f"{name}    {addr}    {rssi} dBm")
             it.setData(Qt.ItemDataRole.UserRole, (name, addr))
             self.ble_list.addItem(it)
-        # radios paired before are listed even when they do not advertise now (switched off, or busy with the phone)
-        for name, addr in paired:
-            if addr not in seen:
-                it = QListWidgetItem(f"{name}{T('paired_suffix')}    {addr}")
-                it.setData(Qt.ItemDataRole.UserRole, (name, addr))
-                self.ble_list.addItem(it)
         if self.ble_list.count():
             self.ble_list.setCurrentRow(0)
         if heard == 0:
             self.ble_status.setText(T("scan_nothing"))
-        elif not found:
-            self.ble_status.setText(T("conn_none_found") + (" " + T("conn_paired_wait") if paired else ""))
+        elif not found and not self.connected:
+            self.ble_status.setText(T("conn_none_found"))
         else:
             self.ble_status.setText(T("scan_hint"))
 

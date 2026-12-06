@@ -200,4 +200,31 @@ class SharedVectorsTest {
             }
         }
     }
+
+    @Test
+    fun session() {
+        val sv = v.getJSONObject("session")
+        assertEquals(sv.getInt("skewMin") * 60_000L, Panel.SKEW_MS)
+        val cases = sv.getJSONArray("cases")
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val got = Panel.visibleFrom(c.getBoolean("link"), c.getBoolean("demo"), if (c.getBoolean("session")) t0 else 0L)
+            val e = c.getJSONObject("expect")
+            val name = c.getString("name")
+            when {
+                e.isNull("from") -> assertEquals(name, null, got)
+                e.get("from") == "all" -> assertEquals(name, 0L, got)
+                else -> assertEquals(name, t0 + e.getInt("from") * 60_000L, got)
+            }
+        }
+    }
+
+    @Test
+    fun basePct() {
+        val cases = v.getJSONObject("basePct").getJSONArray("cases")
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONArray(i)
+            assertEquals("${c.getInt(0)} mV", c.getInt(1), Panel.liIonPct(c.getInt(0)))
+        }
+    }
 }

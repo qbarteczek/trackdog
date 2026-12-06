@@ -58,8 +58,6 @@ DESKTOP = {
     "conn_scanning": ("Searching for MeshCore radios…", "Szukam radiów MeshCore…"),
     "conn_none_found": ("No MeshCore radio is advertising. Is it on, near and not connected to the phone?",
                         "Żadne radio MeshCore się nie ogłasza. Czy jest włączone, blisko i niepołączone z telefonem?"),
-    "conn_paired_wait": ("A paired radio can be chosen anyway: TrackDog connects as soon as it is on and free.",
-                         "Sparowane radio można wybrać mimo to: TrackDog połączy się, gdy tylko będzie włączone i wolne."),
     "link_not_seen": ("The radio is not advertising: it is off, out of range or connected to another device (the phone). "
                       "TrackDog connects as soon as it is free.",
                       "Radio się nie ogłasza: jest wyłączone, za daleko albo połączone z innym urządzeniem (telefonem). "

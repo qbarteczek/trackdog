@@ -76,6 +76,7 @@ class MainActivity : Activity(), SensorEventListener, LocationListener {
     private var tele: List<Report?> = listOf(null, null, null)   // last reports with battery, temperature, satellites
     private var pos: Report? = null         // newest report with a position (may be older than [last])
     private var lastSpeed: Double? = null
+    private var from: Long? = null           // oldest report shown on the main screen; null = nothing (Panel.visibleFrom)
     private var day: String? = null         // yyyy-MM-dd shown on the trail page
     private var days: List<String> = emptyList()
     private var trail: Trail? = null
@@ -251,8 +252,12 @@ class MainActivity : Activity(), SensorEventListener, LocationListener {
     private fun reload() {
         val trackers = store.trackers()
         tracker = if (prefs.demo) TrackService.DEMO_NAME else prefs.tracker?.takeIf { it in trackers } ?: trackers.firstOrNull()
-        last = tracker?.let { store.last(it) }
-        pos = last?.takeIf { it.hasPos } ?: tracker?.let { store.lastFix(it) }
+        // the main screen: only this connection's reports; the trail page keeps the whole history
+        val since = Panel.visibleFrom(Hub.linkState == MeshLink.State.CONNECTED, prefs.demo, Hub.sessionStart)
+        from = since
+        val after = if (prefs.demo) 0L else Hub.sessionAfterId
+        last = if (since == null) null else tracker?.let { store.last(it, since, after) }
+        pos = if (since == null) null else last?.takeIf { it.hasPos } ?: tracker?.let { store.lastFix(it, since, after) }
         lastSpeed = last?.let { l ->
             // older firmware sends no speed: take it from the last two fixes
             l.speedKmh ?: Trail(store.between(tracker, l.time - 10 * 60_000, l.time + 1)).points.lastOrNull()
@@ -264,7 +269,7 @@ class MainActivity : Activity(), SensorEventListener, LocationListener {
         findViewById<TextView>(R.id.tileSpeed).text = lastSpeed?.let { Fmt.kmh(it) } ?: "—"
         findViewById<TextView>(R.id.tileActivity).text = l?.activity?.let { getString(R.string.activity_fmt, it) } ?: "—"
         // trk9 sends battery, temperature and satellites in every 10th report: the last known ones, with their age
-        tele = listOf("pct", "temp", "sats").map { c -> tracker?.let { store.lastWith(it, c) } }
+        tele = listOf("pct", "temp", "sats").map { c -> if (since == null) null else tracker?.let { store.lastWith(it, c, since, after) } }
 
         // link chip and device page
         val state = Hub.linkState
@@ -292,8 +297,18 @@ class MainActivity : Activity(), SensorEventListener, LocationListener {
         }
         findViewById<TextView>(R.id.devState).text = when {
             demo || prefs.mac == null -> ""
-            else -> Fmt.link(this, state) +
-                (Hub.baseMillivolts?.let { String.format(Locale.getDefault(), " · %.2f V", it / 1000.0) } ?: "")
+            else -> Fmt.link(this, state)
+        }
+        // the base's own battery (asked every minute or so while connected)
+        val baseMv = Hub.baseMillivolts?.takeIf { !demo && prefs.mac != null && state == MeshLink.State.CONNECTED }
+        findViewById<TextView>(R.id.devBattery).apply {
+            visibility = if (baseMv != null) View.VISIBLE else View.GONE
+            text = baseMv?.let { mv ->
+                val pct = Panel.liIonPct(mv)
+                SpannableString(getString(R.string.base_batt_fmt, pct, String.format(Locale.getDefault(), "%.2f V", mv / 1000.0))).apply {
+                    setSpan(ForegroundColorSpan(getColor(if (pct <= 20) R.color.red else if (pct <= 40) R.color.gold else R.color.green)), 0, 1, 0)
+                }
+            } ?: ""
         }
         findViewById<TextView>(R.id.devTracker).text = tracker ?: "—"
         findViewById<TextView>(R.id.devStored).text = getString(R.string.stored_fmt, store.count())
@@ -338,8 +353,9 @@ class MainActivity : Activity(), SensorEventListener, LocationListener {
     private fun live() {
         val l = last
         val now = System.currentTimeMillis()
+        val emptyText = getString(if (from == null) R.string.no_link_data else R.string.no_reports_session)
         findViewById<TextView>(R.id.statusLine).text =
-            if (l == null) getString(R.string.no_reports)
+            if (l == null) emptyText
             else Fmt.status(this, l) + " · " + Fmt.age(this, now - l.time)
         val m = tiles(now)
         val sub = when {
@@ -359,7 +375,7 @@ class MainActivity : Activity(), SensorEventListener, LocationListener {
             p == null -> {
                 compass.bearing = null
                 compass.title = "—"
-                compass.subtitle = getString(if (l == null) R.string.no_reports else R.string.no_dog_pos)
+                compass.subtitle = if (l == null) emptyText else getString(R.string.no_dog_pos)
             }
             ph == null -> {
                 compass.bearing = null
@@ -633,7 +649,7 @@ class MainActivity : Activity(), SensorEventListener, LocationListener {
 
     // ------------------------------------------------------------------ choosing the radio and the tracker
 
-    private fun pickRadio() = scanRadios(R.string.scan_title) { mac, name ->
+    private fun pickRadio() = scanRadios(R.string.scan_title, withCurrent = true) { mac, name ->
         prefs.mac = mac
         prefs.macName = name
         prefs.demo = false
@@ -655,7 +671,7 @@ class MainActivity : Activity(), SensorEventListener, LocationListener {
     }
 
     @SuppressLint("MissingPermission")
-    private fun scanRadios(title: Int, onPick: (mac: String, name: String) -> Unit) {
+    private fun scanRadios(title: Int, withCurrent: Boolean = false, onPick: (mac: String, name: String) -> Unit) {
         if (!hasBluetooth() || (Build.VERSION.SDK_INT < 31 && !granted(Manifest.permission.ACCESS_FINE_LOCATION))) {
             Toast.makeText(this, R.string.perm_needed, Toast.LENGTH_LONG).show()
             askPermissions()
@@ -681,11 +697,13 @@ class MainActivity : Activity(), SensorEventListener, LocationListener {
         view.addHeaderView(header, null, false)
         var heard = 0   // any device at all: none means a stuck Bluetooth adapter, not a missing radio
         view.adapter = list
-        // radios paired before are listed even when they do not advertise now (switched off, or busy with another device)
-        adapter.bondedDevices?.filter { (it.name ?: "").startsWith("MeshCore") }?.forEach {
-            macs += it.address
-            names += it.name.removePrefix("MeshCore-")
-            labels += it.name.removePrefix("MeshCore-") + getString(R.string.paired_suffix)
+        // only radios seen now: a radio advertises while it is free; the one connected to us does not, but it is here
+        val current = prefs.mac
+        if (withCurrent && current != null && Hub.linkState == MeshLink.State.CONNECTED) {
+            val name = Hub.baseName ?: prefs.macName ?: current
+            macs += current
+            names += name
+            labels += name + getString(R.string.connected_suffix)
         }
 
         val callback = object : ScanCallback() {

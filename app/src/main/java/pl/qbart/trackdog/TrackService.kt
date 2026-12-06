@@ -23,6 +23,10 @@ object Hub {
     var linkState = MeshLink.State.OFF
     var baseName: String? = null
     var baseMillivolts: Int? = null
+    /** when the connection to the radio chosen now first came up (ms, 0 = not yet): the main screen shows
+     *  only reports from then on (Panel.visibleFrom); a short drop and reconnect keeps it */
+    var sessionStart = 0L
+    var sessionAfterId = 0L    // the newest stored report when the session began: older rows are not shown
     var revision = 0           // grows with every stored report
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
 
@@ -63,6 +67,7 @@ class TrackService : Service(), MeshLink.Listener {
     private lateinit var link: MeshLink
     private val main = Handler(Looper.getMainLooper())
     private var lastShown: Report? = null
+    private var sessionMac: String? = null   // radio of the current session
     private var demoOn = false
     private var demoStart = 0L
     private var demoSeq = 0
@@ -88,7 +93,6 @@ class TrackService : Service(), MeshLink.Listener {
             stopSelf()
             return START_NOT_STICKY
         }
-        lastShown = store.last(prefs.tracker)
         try {
             if (Build.VERSION.SDK_INT >= 34) {
                 startForeground(NOTIF_STATUS, statusNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
@@ -101,6 +105,13 @@ class TrackService : Service(), MeshLink.Listener {
         main.removeCallbacks(demoTick)
         demoOn = prefs.demo
         val mac = prefs.mac
+        if (demoOn || mac != sessionMac) {   // another radio (or a fresh start): nothing of the old one stays
+            sessionMac = if (demoOn) null else mac
+            Hub.sessionStart = 0
+            Hub.baseMillivolts = null
+            lastShown = null
+            updateStatus()
+        }
         if (demoOn) {
             link.stop()
             startDemo()
@@ -118,6 +129,8 @@ class TrackService : Service(), MeshLink.Listener {
         main.removeCallbacks(demoTick)
         link.stop()
         Hub.linkState = MeshLink.State.OFF
+        Hub.sessionStart = 0
+        Hub.baseMillivolts = null
         Hub.changed()
         super.onDestroy()
     }
@@ -126,6 +139,10 @@ class TrackService : Service(), MeshLink.Listener {
 
     override fun onLinkState(state: MeshLink.State) {
         Hub.linkState = state
+        if (state == MeshLink.State.CONNECTED && Hub.sessionStart == 0L) {
+            Hub.sessionStart = System.currentTimeMillis()
+            Hub.sessionAfterId = store.maxId()
+        }
         if (state != MeshLink.State.CONNECTED) Hub.baseMillivolts = null
         updateStatus()
         Hub.changed()
@@ -152,7 +169,9 @@ class TrackService : Service(), MeshLink.Listener {
         if (!store.insert(r)) return
         Hub.revision++
         val chosen = prefs.tracker
-        if (chosen == null || chosen == r.tracker) {
+        val from = Panel.visibleFrom(Hub.linkState == MeshLink.State.CONNECTED, demoOn, Hub.sessionStart)
+        if ((chosen == null || chosen == r.tracker) && from != null && r.time >= from &&
+            (demoOn || Hub.sessionStart > 0)) {
             val shown = lastShown
             if (shown == null || r.time >= shown.time) {
                 lastShown = r

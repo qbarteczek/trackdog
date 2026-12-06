@@ -157,6 +157,25 @@ class DesktopOnly(unittest.TestCase):
                     got = getattr(m, attr)
                     self.assertEqual(None if got is None else got // 60_000, e[k], k)
 
+    def test_session(self):
+        sv = V["session"]
+        self.assertEqual(panel.SKEW_MS, sv["skewMin"] * 60_000)
+        start = T0
+        for c in sv["cases"]:
+            with self.subTest(c["name"]):
+                got = panel.visible_from(c["link"], c["demo"], start if c["session"] else 0)
+                e = c["expect"]["from"]
+                if e is None:
+                    self.assertIsNone(got)
+                elif e == "all":
+                    self.assertEqual(got, 0)
+                else:
+                    self.assertEqual(got, start + e * 60_000)
+
+    def test_base_pct(self):
+        for mv, pct in V["basePct"]["cases"]:
+            self.assertEqual(panel.li_ion_pct(mv), pct, mv)
+
 
 if __name__ == "__main__":
     unittest.main()

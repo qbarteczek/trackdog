@@ -41,6 +41,10 @@
     <string name="link_none">no radio chosen</string>
 
     <string name="no_reports">no reports yet</string>
+    <string name="no_link_data">radio not connected – no data</string>
+    <string name="no_reports_session">no reports in this connection yet</string>
+    <string name="base_batt_fmt">● Base battery: %1$d%% · %2$s</string>
+    <string name="connected_suffix"> · connected</string>
     <string name="no_dog_pos">no position yet</string>
     <string name="no_phone_gps">waiting for the phone GPS</string>
     <string name="no_trail">no trail on this day</string>
@@ -64,7 +68,6 @@
     <string name="no">Cancel</string>
     <string name="tracker_auto">automatic (last heard)</string>
     <string name="scan_title">Looking for MeshCore radios…</string>
-    <string name="paired_suffix"> · paired</string>
     <string name="scan_nothing">Bluetooth sees no device at all. Switch Bluetooth off and on (or re-plug the adapter).</string>
     <string name="scan_hint">Choose the radio you carry, never the tracker itself.</string>
     <string name="demo_switch">Demo mode (simulated walk)</string>

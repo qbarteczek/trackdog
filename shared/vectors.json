@@ -658,5 +658,92 @@
         }
       }
     ]
+  },
+  "session": {
+    "_": "Main screen shows only reports of the current connection (Panel.visibleFrom / panel.visible_from). Times in minutes after the connection started; skewMin = how much earlier a report may be stamped and still count (clocks differ). from = oldest report time shown, null = nothing.",
+    "skewMin": 2,
+    "cases": [
+      {
+        "name": "connected",
+        "link": true,
+        "demo": false,
+        "session": true,
+        "expect": {
+          "from": -2
+        }
+      },
+      {
+        "name": "not connected: nothing, not even the old connection's reports",
+        "link": false,
+        "demo": false,
+        "session": true,
+        "expect": {
+          "from": null
+        }
+      },
+      {
+        "name": "connected, but no session yet",
+        "link": true,
+        "demo": false,
+        "session": false,
+        "expect": {
+          "from": null
+        }
+      },
+      {
+        "name": "demo shows its whole walk",
+        "link": false,
+        "demo": true,
+        "session": false,
+        "expect": {
+          "from": "all"
+        }
+      }
+    ]
+  },
+  "basePct": {
+    "_": "Companion radio battery (single Li-ion cell): mV -> % (Panel.liIonPct / panel.li_ion_pct), the bridge's curve, rounded half up.",
+    "cases": [
+      [
+        4250,
+        100
+      ],
+      [
+        4200,
+        100
+      ],
+      [
+        4150,
+        95
+      ],
+      [
+        4000,
+        79
+      ],
+      [
+        3950,
+        73
+      ],
+      [
+        3870,
+        62
+      ],
+      [
+        3700,
+        36
+      ],
+      [
+        3450,
+        7
+      ],
+      [
+        3300,
+        0
+      ],
+      [
+        3100,
+        0
+      ]
+    ]
   }
 }
